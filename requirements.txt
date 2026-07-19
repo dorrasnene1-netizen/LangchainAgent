@@ -1,0 +1,9 @@
+langchain
+langchain-groq
+langchain-community
+fastapi
+uvicorn
+gradio
+requests
+python-dotenv
+google-search-results
