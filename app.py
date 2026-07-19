@@ -2,7 +2,7 @@ import requests
 import gradio as gr
 
 
-API_URL = "http://127.0.0.1:8000/invoke"
+API_URL = "http://127.0.0.1:8000/agent/invoke"
 
 
 def chat_with_agent(message, history):
@@ -11,7 +11,9 @@ def chat_with_agent(message, history):
 
     try:
         payload = {
-            "input": message
+            "input": {
+                "input": message
+            }
         }
 
         response = requests.post(
@@ -23,57 +25,36 @@ def chat_with_agent(message, history):
         response.raise_for_status()
         data = response.json()
 
-        answer = data.get("output", "No response from agent.")
+        output = data.get("output", "")
 
-        history.append({
-            "role": "user",
-            "content": message
-        })
+        if isinstance(output, dict):
+            answer = output.get("output", "No response from agent.")
+        else:
+            answer = str(output)
 
-        history.append({
-            "role": "assistant",
-            "content": answer
-        })
+        history.append((message, answer))
 
         return history, "Response generated successfully."
 
     except requests.exceptions.ConnectionError:
-        history.append({
-            "role": "user",
-            "content": message
-        })
-
-        history.append({
-            "role": "assistant",
-            "content": "Backend server is not running. Please start it with: python server.py"
-        })
-
+        history.append((
+            message,
+            "Backend server is not running. Please start it with: python server.py"
+        ))
         return history, "Backend connection error."
 
     except requests.exceptions.Timeout:
-        history.append({
-            "role": "user",
-            "content": message
-        })
-
-        history.append({
-            "role": "assistant",
-            "content": "The request took too long. Please try again."
-        })
-
+        history.append((
+            message,
+            "The request took too long. Please try again."
+        ))
         return history, "Request timeout."
 
     except Exception as error:
-        history.append({
-            "role": "user",
-            "content": message
-        })
-
-        history.append({
-            "role": "assistant",
-            "content": f"Error: {str(error)}"
-        })
-
+        history.append((
+            message,
+            f"Error: {str(error)}"
+        ))
         return history, "Unexpected error."
 
 
@@ -82,19 +63,19 @@ def clear_chat():
 
 
 with gr.Blocks(
-    title="LangChain Agent Assistant"
+    title="LangChain Agent with LangServe"
 ) as demo:
 
     gr.Markdown(
         """
-        # 🤖 LangChain Agent Assistant
+        # 🤖 LangChain Agent with LangServe
 
-        Ask a question and the agent will decide whether to answer directly, use web search, or use the math tool.
+        This frontend communicates with a **LangChain Agent** served through **LangServe**.
 
-        **Backend:** FastAPI  
-        **Agent:** LangChain + Groq  
-        **Tools:** SerpAPI Search + Math Tool  
-        **Frontend:** Gradio
+        The agent can decide by itself whether to:
+        - answer directly with the LLM
+        - use the Web Search tool
+        - use the Calculator tool
         """
     )
 
@@ -104,6 +85,7 @@ with gr.Blocks(
                 label="Conversation",
                 height=480
             )
+
             with gr.Row():
                 user_input = gr.Textbox(
                     label="Your question",
@@ -131,24 +113,20 @@ with gr.Blocks(
                 """
                 ## 🧰 Agent Tools
 
-                The agent can use:
-
                 - 🔎 **Web Search**  
-                  For recent or factual questions.
+                  Used for recent or factual online information.
 
-                - 🧮 **Math Tool**  
-                  For calculations.
+                - 🧮 **Calculator**  
+                  Used for mathematical operations.
 
                 - 💬 **LLM Reasoning**  
-                  For explanations and general questions.
+                  Used for explanations and general questions.
                 """
             )
 
             gr.Markdown(
                 """
-                ## ✅ Example Questions
-
-                Click one example below and press Send.
+                ## ✅ Examples
                 """
             )
 
@@ -159,7 +137,7 @@ with gr.Blocks(
                     "Who is the current CEO of Nvidia?",
                     "Search for recent AI news.",
                     "Explain LangChain simply.",
-                    "What is the difference between LangChain and LangGraph?"
+                    "What is the difference between LangChain and LangServe?"
                 ],
                 inputs=user_input
             )
@@ -194,6 +172,5 @@ with gr.Blocks(
 if __name__ == "__main__":
     demo.launch(
         server_name="127.0.0.1",
-        server_port=7860,
-        theme=gr.themes.Soft()
+        server_port=7860
     )
